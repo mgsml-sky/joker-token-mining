@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>MGSML JOKER - Global Pro Mining Engine</title>
+    <title>MGSML JOKER - Global Pro Cloud Rewards Engine</title>
     
     <!-- Telegram Web App SDK -->
     <script src="https://telegram.org/js/telegram-web-app.js"></script>
@@ -28,6 +28,17 @@
         const db = firebase.firestore();
         const auth = firebase.auth();
         db.enablePersistence().catch((err) => console.log("Persistence note:", err.code));
+
+        // Android WebView Runtime Helper (AdMob/Bridge disabled for clean store release)
+        const MgsmlAndroidHelper = {
+            isAndroidWebView: function() {
+                const ua = navigator.userAgent || "";
+                return /Android/i.test(ua) || Boolean(window.AndroidBridge);
+            },
+            notifyStatus: function(msg) {
+                console.log("[MGSML Android Helper]:", msg);
+            }
+        };
     </script>
 
     <style>
@@ -201,24 +212,6 @@
         }
         .admin-box { background: #0a0a0a; border: 1.5px solid #262626; padding: 24px; border-radius: 12px; width: 90%; max-width: 360px; text-align: center; max-height: 90vh; overflow-y: auto; }
 
-        /* Auto-Closing Full-Screen Ad Overlay */
-        #ad-modal {
-            display: none; position: fixed; top: 0; left: 0; width: 100%; height: 100%;
-            background: rgba(15, 23, 42, 0.98); z-index: 99999; justify-content: center; align-items: center; flex-direction: column;
-            padding: 15px; box-sizing: border-box;
-        }
-        .ad-fullscreen-box {
-            width: 100%; max-width: 440px; height: 85vh; background: #1e1b4b; border: 2px solid var(--primary-joker);
-            border-radius: 16px; display: flex; flex-direction: column; overflow: hidden; box-shadow: 0 15px 40px rgba(0,0,0,0.9);
-        }
-        .ad-header-bar {
-            background: #312e81; padding: 12px; display: flex; justify-content: space-between; align-items: center;
-            border-bottom: 1.5px solid var(--primary-joker); font-size: 12px; font-weight: 900; color: var(--gold);
-        }
-        .ad-body-area {
-            flex: 1; width: 100%; background: #0f172a; display: flex; justify-content: center; align-items: center; position: relative; overflow: hidden;
-        }
-
         .bottom-bar {
             position: fixed; bottom: 0; left: 0; width: 100%; height: 54px;
             background: rgba(30, 27, 75, 0.95); border-top: 1.5px solid rgba(139, 92, 246, 0.4);
@@ -237,7 +230,7 @@
         <div class="brand-box">
             <button class="menu-btn" onclick="toggleMenu()">☰</button>
             <div onclick="goBackToHeadRoom()">
-                <div class="brand-title">JOKER Mining Engine</div>
+                <div class="brand-title">JOKER Cloud Rewards</div>
                 <div class="brand-sub">Global Cloud Sync</div>
             </div>
         </div>
@@ -267,19 +260,9 @@
             
             <div id="admin-controls-sec" style="display:none; text-align:left; font-size:11px;">
                 <div style="background:#141414; padding:10px; border-radius:8px; border:1px solid #262626; margin-bottom:10px;">
-                    <label style="color:#a3a3a3; font-weight:800; display:block; margin-bottom:4px;">3-Hour Mining Reward (JOKER):</label>
+                    <label style="color:#a3a3a3; font-weight:800; display:block; margin-bottom:4px;">3-Hour Cloud Reward (JOKER):</label>
                     <input type="number" id="adm-reward-input" class="custom-input" value="8.5">
                     <button class="stake-btn" style="background:var(--accent-purple); color:#fff; margin-top:8px; padding:8px;" onclick="saveMiningRewardOnly()">💾 Save Reward</button>
-                </div>
-
-                <div style="background:#141414; padding:10px; border-radius:8px; border:1px solid #262626; margin-bottom:10px;">
-                    <label style="color:#facc15; font-weight:800; display:block; margin-bottom:4px;">📢 3H Mining Ad Link / Script:</label>
-                    <textarea id="adm-adlink-input" class="custom-input" rows="3" placeholder="Paste Adsterra Smartlink or Script here"></textarea>
-                    
-                    <label style="color:#a3a3a3; font-weight:800; display:block; margin:8px 0 4px 0;">Ad Auto-Close Timer (Seconds):</label>
-                    <input type="number" id="adm-adtimer-input" class="custom-input" value="15" min="5" max="60">
-
-                    <button class="stake-btn" style="background:#8b5cf6; color:#fff; margin-top:8px; padding:8px;" onclick="saveAdSettings()">💾 Save Ad Settings</button>
                 </div>
 
                 <div style="background:#141414; padding:10px; border-radius:8px; border:1px solid #262626; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
@@ -301,54 +284,41 @@
         </div>
     </div>
 
-    <!-- Auto-Closing Full-Screen Ad Overlay with Live Timer -->
-    <div id="ad-modal">
-        <div class="ad-fullscreen-box">
-            <div class="ad-header-bar">
-                <span>📢 Sponsored Ad Running</span>
-                <span id="ad-countdown-pill" style="background:#0f172a; padding:4px 10px; border-radius:6px; border:1px solid var(--primary-joker);">Auto-close in: <strong id="ad-timer-sec" style="color:var(--gold);">15</strong>s</span>
-            </div>
-            <div class="ad-body-area" id="active-ad-container">
-                <!-- Ad loads directly here for impression counting without click requirement -->
-            </div>
-        </div>
-    </div>
-
     <main class="engine-container">
         <div class="mining-card">
             
             <div class="supply-burn-box">
-                <div class="supply-text">GLOBAL SUPPLY & REMAINING MIGRATION POOL</div>
+                <div class="supply-text">GLOBAL SUPPLY & REMAINING CLOUD POOL</div>
                 <div class="supply-val" id="live-supply-counter">100,000,000 / 100,000,000 JOKER</div>
             </div>
 
-            <div class="price-text">1 JOKER = ₹0.03 INR (~$<span id="joker-price">0.00036</span> USDT)</div>
+            <div class="price-text">1 JOKER = $<span id="joker-price">0.0000</span> (In-App Cloud Points)</div>
 
             <div class="factory-machine-box">
-                <div class="factory-title">🏭 Sub-Migration & 24K Pure Vault (3 Years Plan)</div>
+                <div class="factory-title">☁️ Cloud Points Vault & 24K Sync (3 Years Plan)</div>
                 <canvas id="refinery-canvas" width="440" height="200"></canvas>
             </div>
 
             <div class="stats-grid">
                 <div class="stat-box">
-                    <div class="stat-val" id="rate-sec">0.0008</div>
+                    <div class="stat-val" id="rate-sec">0.0000</div>
                     <div class="stat-lbl">Per Second</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-val" id="rate-day">68 JOKER</div>
+                    <div class="stat-val" id="rate-day">0 JOKER</div>
                     <div class="stat-lbl">Per 24 Hours</div>
                 </div>
                 <div class="stat-box">
                     <div class="stat-val" id="global-mined">0 JOKER</div>
-                    <div class="stat-lbl">Total Migrated</div>
+                    <div class="stat-lbl">Total Synced</div>
                 </div>
             </div>
 
             <div class="logo-display-box">
                 <div class="logo-circle" id="joker-logo-element">
-                    <div class="logo-symbol">🃏⚡</div>
+                    <div class="logo-symbol">🃏☁️</div>
                     <div class="logo-text">JOKER</div>
-                    <div class="logo-sub">TOKEN</div>
+                    <div class="logo-sub">CLOUD POINTS</div>
                 </div>
                 <div class="progress-bar-container">
                     <div class="progress-bar-fill" id="mining-progress-bar"></div>
@@ -357,16 +327,16 @@
             </div>
 
             <div class="factory-status-text" id="factory-status-msg">
-                Machine Status: <span>Ready to Start 3H Refining Process</span>
+                Cloud Status: <span>Ready to Start 3H Cloud Cycle</span>
             </div>
 
-            <button class="stake-btn" id="mining-action-btn" onclick="triggerAdBeforeMining()">Start 3H Joker Mining</button>
-            <div class="timer-display" id="staking-timer">Ready to Refine & Mine</div>
+            <button class="stake-btn" id="mining-action-btn" onclick="handleMiningButtonClick()">Start 3H Cloud Rewards</button>
+            <div class="timer-display" id="staking-timer">Ready to Sync & Earn Points</div>
         </div>
 
         <div class="transfer-section" id="transfer-section-box">
             <div class="section-title" style="font-size:12px; font-weight:900; color:#c084fc; text-transform:uppercase; margin-bottom:8px;">🔄 Mini Exchange Wallet Transfer</div>
-            <p style="font-size: 10.5px; color: #e9d5ff; margin-bottom: 10px;">Transfer mined JOKER to Mini Exchange with mPIN & Gmail Verification.</p>
+            <p style="font-size: 10.5px; color: #e9d5ff; margin-bottom: 10px;">Transfer cloud points JOKER to Mini Exchange with mPIN & Gmail Verification.</p>
             
             <div class="form-group">
                 <label class="form-label">Mini Exchange Wallet Address:</label>
@@ -393,7 +363,7 @@
     </main>
 
     <footer class="bottom-bar">
-        <button class="back-main-btn" onclick="goBackToHeadRoom()">← Back to MGSML Mining Headroom</button>
+        <button class="back-main-btn" onclick="goBackToHeadRoom()">← Back to MGSML Cloud Headroom</button>
     </footer>
 
     <script>
@@ -404,8 +374,6 @@
         let globalPureMigrated = 0; 
         let subMigrationPool = 0;  
         let miningRewardQty = 8.5;
-        let adminAdContent = "";
-        let adminAdTimer = 15; 
         let transferFeatureEnabled = false; 
         let adminSecretPin = "1234"; 
         let registeredUserEmail = "user@gmail.com";
@@ -439,7 +407,7 @@
             ctx.fillStyle = '#6d28d9';
             ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 2;
             ctx.fillRect(15, 15, 60, 48); ctx.strokeRect(15, 15, 60, 48);
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('🪨 Mineral', 18, 43);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('☁️ Cloud', 18, 43);
 
             ctx.strokeStyle = '#8b5cf6'; ctx.lineWidth = 5;
             ctx.beginPath(); ctx.moveTo(75, 39); ctx.lineTo(125, 39); ctx.stroke();
@@ -452,7 +420,7 @@
                 ctx.fillStyle = `rgba(249, 115, 22, ${fireAlpha})`;
                 ctx.beginPath(); ctx.arc(155, 39, 14 + Math.sin(fireBlinkCounter)*2.5, 0, Math.PI*2); ctx.fill();
             }
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('🔥 Fire', 139, 43);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('⚡ Pulse', 136, 43);
 
             ctx.beginPath(); ctx.moveTo(185, 39); ctx.lineTo(235, 39); ctx.stroke();
 
@@ -469,7 +437,7 @@
                 ctx.stroke();
                 ctx.restore();
             }
-            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('💧 Water', 246, 43);
+            ctx.fillStyle = '#ffffff'; ctx.font = 'bold 10px sans-serif'; ctx.fillText('💧 Sync', 248, 43);
 
             ctx.beginPath(); ctx.moveTo(295, 39); ctx.lineTo(345, 39); ctx.stroke();
 
@@ -477,7 +445,7 @@
             ctx.strokeStyle = '#c084fc'; ctx.lineWidth = 2;
             ctx.fillRect(345, 12, 80, 54); ctx.strokeRect(345, 12, 80, 54);
             ctx.fillStyle = '#ffffff'; ctx.font = 'bold 9.5px sans-serif';
-            ctx.fillText('⚙️ Sub-Mig', 352, 32); 
+            ctx.fillText('⚙️ Pool', 358, 32); 
             ctx.fillStyle = '#facc15'; ctx.font = 'bold 9.5px sans-serif';
             ctx.fillText(`${subMigrationPool.toLocaleString()}`, 350, 52);
 
@@ -493,7 +461,7 @@
             ctx.strokeRect(15, 75, 320, 52);
 
             ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 9.5px sans-serif';
-            ctx.fillText('🔄 SUB-MIGRATION REFINING POOL', 25, 93);
+            ctx.fillText('🔄 CLOUD REWARDS POOL', 25, 93);
             ctx.fillStyle = '#c084fc'; ctx.font = '900 14px sans-serif';
             ctx.fillText(`${subMigrationPool.toLocaleString()} JOKER`, 25, 116);
 
@@ -503,14 +471,14 @@
             ctx.strokeRect(15, 134, 410, 56);
 
             ctx.fillStyle = '#e9d5ff'; ctx.font = 'bold 10px sans-serif';
-            ctx.fillText('🏆 3-YEAR PURE GLOBAL MIGRATION VAULT (MAX: 100,000,000)', 25, 152);
+            ctx.fillText('🏆 3-YEAR GLOBAL CLOUD VAULT (MAX: 100,000,000)', 25, 152);
 
             ctx.fillStyle = '#facc15'; ctx.font = '900 17px sans-serif';
             ctx.fillText(`${globalPureMigrated.toLocaleString()} JOKER`, 25, 178);
 
             if (supplyExhausted) {
                 ctx.fillStyle = '#ef4444'; ctx.font = 'bold 10px sans-serif';
-                ctx.fillText('✔ 100% MIGRATED / LISTED', 260, 176);
+                ctx.fillText('✔ 100% CLOUD SYNC COMPLETED', 260, 176);
             }
 
             if (!supplyExhausted) {
@@ -560,8 +528,6 @@
                 document.getElementById('admin-login-sec').style.display = 'none';
                 document.getElementById('admin-controls-sec').style.display = 'block';
                 document.getElementById('adm-reward-input').value = miningRewardQty;
-                document.getElementById('adm-adlink-input').value = adminAdContent;
-                document.getElementById('adm-adtimer-input').value = adminAdTimer;
                 updateAdminToggleUI();
             }
         }
@@ -572,8 +538,6 @@
                 document.getElementById('admin-login-sec').style.display = 'none';
                 document.getElementById('admin-controls-sec').style.display = 'block';
                 document.getElementById('adm-reward-input').value = miningRewardQty;
-                document.getElementById('adm-adlink-input').value = adminAdContent;
-                document.getElementById('adm-adtimer-input').value = adminAdTimer;
                 updateAdminToggleUI();
             } else {
                 alert('Incorrect mPIN!');
@@ -625,27 +589,9 @@
                 await db.collection("settings").doc("joker_engine_config").set({
                     rewardQty: miningRewardQty
                 }, { merge: true });
-                alert(`✔ Success! 3H Mining Reward updated to ${miningRewardQty} JOKER.`);
+                alert(`✔ Success! 3H Cloud Reward updated to ${miningRewardQty} JOKER.`);
             } catch (e) {
-                alert(`✔ Mining Reward updated locally.`);
-            }
-        }
-
-        async function saveAdSettings() {
-            adminAdContent = document.getElementById('adm-adlink-input').value.trim();
-            adminAdTimer = parseInt(document.getElementById('adm-adtimer-input').value) || 15;
-            
-            localStorage.setItem('local_joker_ad_link', adminAdContent);
-            localStorage.setItem('local_joker_ad_timer', adminAdTimer);
-
-            try {
-                await db.collection("settings").doc("joker_engine_config").set({
-                    adContent: adminAdContent,
-                    adTimer: adminAdTimer
-                }, { merge: true });
-                alert('✔ Success! Ad link and timer saved successfully.');
-            } catch (e) {
-                alert('✔ Ad settings saved locally.');
+                alert(`✔ Cloud Reward updated locally.`);
             }
         }
 
@@ -688,7 +634,7 @@
                     registeredUserEmail = userData.email ?? "user@gmail.com";
                     document.getElementById('header-joker-bal').innerText = jokerBalance;
                 } else {
-                    jokerBalance = parseInt(localStorage.getItem('joker_bal')) || 0;
+                    jokerBalance = parseFloat(localStorage.getItem('joker_bal')) || 0;
                     document.getElementById('header-joker-bal').innerText = jokerBalance;
                 }
             });
@@ -711,27 +657,10 @@
                 }
             });
 
-            if (localStorage.getItem('local_joker_ad_link')) {
-                adminAdContent = localStorage.getItem('local_joker_ad_link');
-            }
-            if (localStorage.getItem('local_joker_ad_timer')) {
-                adminAdTimer = parseInt(localStorage.getItem('local_joker_ad_timer')) || 15;
-            }
-
             db.collection("settings").doc("joker_engine_config").onSnapshot((doc) => {
                 if (doc.exists) {
                     const data = doc.data();
                     miningRewardQty = data.rewardQty ?? 8.5;
-                    
-                    if (data.adContent !== undefined && data.adContent.trim() !== "") {
-                        adminAdContent = data.adContent;
-                        localStorage.setItem('local_joker_ad_link', adminAdContent);
-                    }
-                    if (data.adTimer !== undefined) {
-                        adminAdTimer = data.adTimer;
-                        localStorage.setItem('local_joker_ad_timer', adminAdTimer);
-                    }
-
                     transferFeatureEnabled = data.transferEnabled ?? false; 
                     if (data.adminPin) {
                         adminSecretPin = data.adminPin;
@@ -747,9 +676,9 @@
             document.getElementById('global-mined').innerText = globalPureMigrated > 0 ? globalPureMigrated.toLocaleString() + ' JOKER' : '0 JOKER';
 
             if (globalTotalSupply <= 0) {
-                document.getElementById('factory-status-msg').innerHTML = "Status: <span style='color:#ef4444;'>100% PURE MIGRATION COMPLETED - LISTED!</span>";
+                document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span style='color:#ef4444;'>100% CLOUD SYNC COMPLETED!</span>";
                 document.getElementById('mining-action-btn').disabled = true;
-                document.getElementById('mining-action-btn').innerText = "Migration Completed (Listed)";
+                document.getElementById('mining-action-btn').innerText = "Cloud Pool Completed";
                 document.getElementById('mining-action-btn').style.opacity = '0.5';
                 setLogoVibration(false);
             }
@@ -764,10 +693,9 @@
             }
         }
 
-        // --- Auto-Closing Full-Screen Ad Overlay & Timer Mechanism ---
-        function triggerAdBeforeMining() {
+        function handleMiningButtonClick() {
             if (globalTotalSupply <= 0) {
-                alert('Total Supply (100,000,000 JOKER) Fully Migrated and Officially Listed.');
+                alert('Total Cloud Pool (100,000,000 JOKER) Fully Synced.');
                 return;
             }
 
@@ -775,76 +703,49 @@
             const now = new Date().getTime();
 
             if (lastMining && now - parseInt(lastMining) < MINING_COOLDOWN) {
-                alert('Mining is active! Please wait for 3H cooldown.');
+                alert('Cloud cycle is active! Please wait for 3H cooldown.');
                 return;
             }
 
-            const adContainer = document.getElementById('active-ad-container');
-            adContainer.innerHTML = "";
-
-            if (!adminAdContent || adminAdContent.trim() === "") {
-                if (localStorage.getItem('local_joker_ad_link')) {
-                    adminAdContent = localStorage.getItem('local_joker_ad_link');
-                }
-            }
-
-            if (adminAdContent && adminAdContent.trim() !== "") {
-                if (adminAdContent.includes("<script") || adminAdContent.includes("<iframe")) {
-                    adContainer.innerHTML = adminAdContent;
-                } else {
-                    adContainer.innerHTML = `<iframe src="${adminAdContent}" style="width:100%; height:100%; border:none;" sandbox="allow-scripts allow-same-origin allow-forms allow-popups"></iframe>`;
-                }
-            } else {
-                adContainer.innerHTML = `<div style="color:#ef4444; font-size:12px; padding:20px; text-align:center; font-weight:bold;">⚠️ No Ad Link Configured in Admin Panel! Please set your Adsterra link.</div>`;
-            }
-
-            document.getElementById('ad-modal').style.display = 'flex';
-            
-            let timeLeft = adminAdTimer; 
-            document.getElementById('ad-timer-sec').innerText = timeLeft;
-
-            const adInterval = setInterval(() => {
-                timeLeft--;
-                if (timeLeft > 0) {
-                    document.getElementById('ad-timer-sec').innerText = timeLeft;
-                } else {
-                    clearInterval(adInterval);
-                    document.getElementById('ad-modal').style.display = 'none'; 
-                    adContainer.innerHTML = ""; 
-                    executeMiningClaim(); 
-                }
-            }, 1000);
+            MgsmlAndroidHelper.notifyStatus("Starting 3H Cloud Reward claim in Android/WebView");
+            executeMiningClaim();
         }
 
         async function executeMiningClaim() {
             if (globalTotalSupply <= 0) return;
 
-            jokerBalance += miningRewardQty;
-            globalTotalSupply = Math.max(0, globalTotalSupply - miningRewardQty);
-            globalPureMigrated += miningRewardQty;
-            subMigrationPool += miningRewardQty * 2;
+            const rewardToAdd = Math.min(miningRewardQty, globalTotalSupply);
+            jokerBalance = Number((jokerBalance + rewardToAdd).toFixed(4));
+            globalTotalSupply = Math.max(0, Number((globalTotalSupply - rewardToAdd).toFixed(4)));
+            globalPureMigrated = Number((globalPureMigrated + rewardToAdd).toFixed(4));
+            subMigrationPool = Number((subMigrationPool + rewardToAdd * 2).toFixed(4));
             
             const now = new Date().getTime();
 
             localStorage.setItem('joker_bal', jokerBalance);
             localStorage.setItem('last_mining_time_joker_' + activeUserId, now);
+            document.getElementById('header-joker-bal').innerText = jokerBalance;
+            updateSupplyDisplay();
 
             try {
-                await db.collection("users").doc(activeUserId).set({ jokerBalance: jokerBalance }, { merge: true });
+                await db.collection("users").doc(activeUserId).set({
+                    jokerBalance: jokerBalance,
+                    lastMiningTimeJoker: now,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
+
                 await db.collection("system").doc("joker_tokenomics").set({ 
                     totalSupply: globalTotalSupply,
                     pureMigrated: globalPureMigrated,
-                    subMigrationPool: subMigrationPool
+                    subMigrationPool: subMigrationPool,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
             } catch (e) {
                 console.log("Firestore sync note:", e);
             }
 
-            document.getElementById('header-joker-bal').innerText = jokerBalance;
-            updateSupplyDisplay();
-
-            document.getElementById('factory-status-msg').innerHTML = "Machine Status: <span>24K Pure Migration Credited!</span>";
-            alert(`3-Hour Refinery Completed! +${miningRewardQty} Pure JOKER Migrated.`);
+            document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span>Reward Credited & 3H Cycle Started!</span>";
+            alert(`+${rewardToAdd} JOKER added to wallet and 3-Hour Cloud Cycle started.`);
             startCountdownTimer(MINING_COOLDOWN);
         }
 
@@ -857,8 +758,8 @@
                     startCountdownTimer(MINING_COOLDOWN - elapsed);
                 } else {
                     setLogoVibration(false);
-                    document.getElementById('staking-timer').innerText = "Ready to Refine & Mine";
-                    document.getElementById('mining-action-btn').innerText = "Start 3H Joker Mining";
+                    document.getElementById('staking-timer').innerText = "Ready to Sync & Earn Points";
+                    document.getElementById('mining-action-btn').innerText = "Start 3H Cloud Rewards";
                 }
             } else {
                 setLogoVibration(false);
@@ -870,7 +771,7 @@
             const timerDisplay = document.getElementById('staking-timer');
             const progressBar = document.getElementById('mining-progress-bar');
             const progressTxt = document.getElementById('progress-percent-txt');
-            btn.innerText = "Refining in Progress...";
+            btn.innerText = "Cloud Sync in Progress...";
             
             setLogoVibration(true);
             
@@ -900,11 +801,11 @@
                 if (timeLeft < 0) {
                     clearInterval(interval);
                     setLogoVibration(false);
-                    timerDisplay.innerText = "Ready to Refine & Mine";
-                    btn.innerText = "Start 3H Joker Mining";
+                    timerDisplay.innerText = "Ready to Sync & Earn Points";
+                    btn.innerText = "Start 3H Cloud Rewards";
                     progressBar.style.width = '100%';
                     progressTxt.innerText = `Progress: 100% (3H Completed - Ready)`;
-                    document.getElementById('factory-status-msg').innerHTML = "Machine Status: <span>3H Completed - Ready to Start Next Cycle</span>";
+                    document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span>3H Completed - Ready to Start Next Cycle</span>";
                 }
             }, 1000);
         }
@@ -932,7 +833,7 @@
                 return;
             }
 
-            jokerBalance -= amt;
+            jokerBalance = Number((jokerBalance - amt).toFixed(4));
             document.getElementById('header-joker-bal').innerText = jokerBalance;
             document.getElementById('transfer-wallet-addr').value = '';
             document.getElementById('transfer-amount').value = '';
@@ -940,7 +841,10 @@
             document.getElementById('transfer-mpin').value = '';
 
             try {
-                await db.collection("users").doc(activeUserId).set({ jokerBalance: jokerBalance }, { merge: true });
+                await db.collection("users").doc(activeUserId).set({
+                    jokerBalance: jokerBalance,
+                    updatedAt: firebase.firestore.FieldValue.serverTimestamp()
+                }, { merge: true });
                 alert(`✔ Success! Verification link sent to ${inputEmail}. Please check your Gmail to confirm transfer of ${amt} JOKER to Mini Exchange.`);
             } catch (e) {
                 alert(`✔ Transfer Request Saved Successfully for ${amt} JOKER!`);
@@ -956,6 +860,7 @@
                 window.Telegram.WebApp.ready();
                 window.Telegram.WebApp.expand();
             }
+            MgsmlAndroidHelper.notifyStatus("Loaded in Android WebView: " + MgsmlAndroidHelper.isAndroidWebView());
             resolveActiveUser();
             initMiningTimer();
         });
