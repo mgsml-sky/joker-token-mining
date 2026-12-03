@@ -29,7 +29,6 @@
         const auth = firebase.auth();
         db.enablePersistence().catch((err) => console.log("Persistence note:", err.code));
 
-        // Android WebView Runtime Helper (AdMob/Bridge disabled for clean store release)
         const MgsmlAndroidHelper = {
             isAndroidWebView: function() {
                 const ua = navigator.userAgent || "";
@@ -197,7 +196,7 @@
         .progress-text { font-size: 11px; font-weight: 800; color: #facc15; margin-top: 6px; }
 
         .factory-status-text {
-            font-size: 11px; font-weight: 800; color: #f3e8ff; margin-top: 6px; background: #0f172a; padding: 8px; border-radius: 10px; border: 1.5px solid #7c3aed;
+            font-size: 11px; font-weight: 800; color: #f3e8ff; margin-top: 6px; background: #0f172a; padding: 8px; border-radius: 10px; border: 1.5px solid #7c3aed; width: 100%;
         }
         .factory-status-text span { color: #facc15; }
 
@@ -407,6 +406,8 @@
         let transferFeatureEnabled = false; 
         let adminSecretPin = "1234"; 
         let registeredUserEmail = "user@gmail.com";
+        let isAdInProgress = false;
+        let activeCountdownInterval = null;
         const MINING_COOLDOWN = 3 * 60 * 60 * 1000; 
 
         const canvas = document.getElementById('refinery-canvas');
@@ -416,6 +417,13 @@
         let fireBlinkCounter = 0;
         let vortexAngle = 0;
         let counterTick = 0;
+
+        function setStatusMessage(htmlText, isError = false) {
+            const statusEl = document.getElementById('factory-status-msg');
+            if (!statusEl) return;
+            const colorStyle = isError ? "color:#ef4444;" : "color:#facc15;";
+            statusEl.innerHTML = `Cloud Status: <span style="${colorStyle}">${htmlText}</span>`;
+        }
 
         function drawAdvancedPipeline() {
             ctx.clearRect(0, 0, canvas.width, canvas.height);
@@ -644,8 +652,10 @@
         }
 
         function updateBalanceUI(bal) {
-            document.getElementById('header-joker-bal').innerText = bal;
-            document.getElementById('card-joker-bal').innerText = bal;
+            const formatted = Number(bal || 0);
+            document.getElementById('header-joker-bal').innerText = formatted;
+            document.getElementById('card-joker-bal').innerText = formatted;
+            window.dispatchEvent(new CustomEvent("jokerWalletUpdated", { detail: { balance: formatted } }));
         }
 
         function resolveActiveUser() {
@@ -681,6 +691,8 @@
                     jokerBalance = parseFloat(localStorage.getItem('joker_bal_' + uid)) || 0;
                     updateBalanceUI(jokerBalance);
                 }
+            }, (err) => {
+                setStatusMessage("Wallet Sync Error: " + err.message, true);
             });
         }
 
@@ -699,6 +711,8 @@
                         subMigrationPool: 0
                     });
                 }
+            }, (err) => {
+                setStatusMessage("Tokenomics Sync Error: " + err.message, true);
             });
 
             db.collection("settings").doc("joker_engine_config").onSnapshot((doc) => {
@@ -712,6 +726,8 @@
                     applyTransferVisibility();
                     updateAdminToggleUI();
                 }
+            }, (err) => {
+                setStatusMessage("Config Sync Error: " + err.message, true);
             });
         }
 
@@ -720,11 +736,15 @@
             document.getElementById('global-mined').innerText = globalPureMigrated > 0 ? globalPureMigrated.toLocaleString() + ' JOKER' : '0 JOKER';
 
             if (globalTotalSupply <= 0) {
-                document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span style='color:#ef4444;'>100% CLOUD SYNC COMPLETED!</span>";
+                setStatusMessage("100% CLOUD SYNC COMPLETED!", true);
                 document.getElementById('mining-action-btn').disabled = true;
                 document.getElementById('mining-action-btn').innerText = "Cloud Pool Completed";
                 document.getElementById('mining-action-btn').style.opacity = '0.5';
                 setLogoVibration(false);
+            } else if (!activeCountdownInterval && !isAdInProgress) {
+                document.getElementById('mining-action-btn').disabled = false;
+                document.getElementById('mining-action-btn').innerText = "Start 3H Cloud Rewards";
+                document.getElementById('mining-action-btn').style.opacity = '1';
             }
         }
 
@@ -737,8 +757,15 @@
             }
         }
 
+        // বাটনে ক্লিক করলে প্রথমে Sketchware Pro-এর AdMob কল হবে
         function handleMiningButtonClick() {
+            if (isAdInProgress) {
+                setStatusMessage("Ad is currently opening, please wait...", false);
+                return;
+            }
+
             if (globalTotalSupply <= 0) {
+                setStatusMessage("Error: Total Cloud Pool (100,000,000 JOKER) Fully Synced.", true);
                 alert('Total Cloud Pool (100,000,000 JOKER) Fully Synced.');
                 return;
             }
@@ -747,16 +774,48 @@
             const now = new Date().getTime();
 
             if (lastMining && now - parseInt(lastMining) < MINING_COOLDOWN) {
+                setStatusMessage("Cooldown active: Wait for current 3H cycle to finish.", true);
                 alert('Cloud cycle is active! Please wait for 3H cooldown.');
                 return;
             }
 
-            MgsmlAndroidHelper.notifyStatus("Starting 3H Cloud Reward claim in Android/WebView");
-            executeMiningClaim();
+            isAdInProgress = true;
+            document.getElementById('mining-action-btn').innerText = "Loading Ad...";
+            setStatusMessage("Opening Ad... Please Wait", false);
+            MgsmlAndroidHelper.notifyStatus("Requesting Sketchware Pro Ad for JOKER");
+
+            try {
+                if (window.AndroidBridge && typeof window.AndroidBridge.showRewardedAd === "function") {
+                    window.AndroidBridge.showRewardedAd("JOKER");
+                } else {
+                    console.log("AndroidBridge not found; running browser preview fallback.");
+                    window.onAdRewardCompleted("JOKER");
+                }
+            } catch (bridgeErr) {
+                window.onAdFailedOrCancelled("Bridge Error: " + bridgeErr.message);
+            }
         }
 
+        // ইউজার অ্যাড কেটে দিলে বা শেষ করলে Sketchware Pro এই ফাংশনটি কল করবে
+        window.onAdRewardCompleted = function(tokenType = "JOKER") {
+            isAdInProgress = false;
+            executeMiningClaim();
+        };
+
+        // অ্যাড লোড না হলে বা বাতিল হলে সরাসরি এরর/স্ট্যাটাস দেখিয়ে বাটন রিসেট করার হুক
+        window.onAdFailedOrCancelled = function(reason = "Ad closed before completion") {
+            isAdInProgress = false;
+            document.getElementById('mining-action-btn').disabled = false;
+            document.getElementById('mining-action-btn').innerText = "Start 3H Cloud Rewards";
+            document.getElementById('mining-action-btn').style.opacity = '1';
+            setStatusMessage(`Error: ${reason} — Tap Again`, true);
+        };
+
         async function executeMiningClaim() {
-            if (globalTotalSupply <= 0) return;
+            if (globalTotalSupply <= 0) {
+                setStatusMessage("Error: Cloud Pool Exhausted (0 JOKER left).", true);
+                return;
+            }
 
             const rewardToAdd = Math.min(miningRewardQty, globalTotalSupply);
             jokerBalance = Number((jokerBalance + rewardToAdd).toFixed(4));
@@ -785,12 +844,13 @@
                     subMigrationPool: subMigrationPool,
                     updatedAt: firebase.firestore.FieldValue.serverTimestamp()
                 }, { merge: true });
+
+                setStatusMessage(`+${rewardToAdd} JOKER Credited & 3H Cycle Started!`, false);
             } catch (e) {
                 console.log("Firestore sync note:", e);
+                setStatusMessage(`+${rewardToAdd} JOKER Saved Locally (Cloud Sync Retry: ${e.code || "offline"})`, true);
             }
 
-            document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span>Reward Credited & 3H Cycle Started!</span>";
-            alert(`+${rewardToAdd} JOKER added to wallet (${activeUserId}) and 3-Hour Cloud Cycle started.`);
             startCountdownTimer(MINING_COOLDOWN);
         }
 
@@ -812,6 +872,11 @@
         }
 
         function startCountdownTimer(duration) {
+            if (activeCountdownInterval) {
+                clearInterval(activeCountdownInterval);
+                activeCountdownInterval = null;
+            }
+
             const btn = document.getElementById('mining-action-btn');
             const timerDisplay = document.getElementById('staking-timer');
             const progressBar = document.getElementById('mining-progress-bar');
@@ -823,9 +888,10 @@
             let totalDuration = MINING_COOLDOWN;
             let timeLeft = duration;
 
-            const interval = setInterval(() => {
+            activeCountdownInterval = setInterval(() => {
                 if (globalTotalSupply <= 0) {
-                    clearInterval(interval);
+                    clearInterval(activeCountdownInterval);
+                    activeCountdownInterval = null;
                     setLogoVibration(false);
                     return;
                 }
@@ -844,13 +910,14 @@
                 timeLeft -= 1000;
 
                 if (timeLeft < 0) {
-                    clearInterval(interval);
+                    clearInterval(activeCountdownInterval);
+                    activeCountdownInterval = null;
                     setLogoVibration(false);
                     timerDisplay.innerText = "Ready to Sync & Earn Points";
                     btn.innerText = "Start 3H Cloud Rewards";
                     progressBar.style.width = '100%';
                     progressTxt.innerText = `Progress: 100% (3H Completed - Ready)`;
-                    document.getElementById('factory-status-msg').innerHTML = "Cloud Status: <span>3H Completed - Ready to Start Next Cycle</span>";
+                    setStatusMessage("3H Completed - Ready to Start Next Cycle", false);
                 }
             }, 1000);
         }
